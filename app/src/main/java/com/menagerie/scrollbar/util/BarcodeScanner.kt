@@ -1,147 +1,111 @@
 package com.menagerie.scrollbar.util
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.util.Log
-import androidx.core.graphics.get
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.NotFoundException
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.menagerie.scrollbar.model.ScanResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.tasks.await
 
 class BarcodeScanner {
 
-    private fun getLuminance(color: Int): Int {
-        val r = (color shr 16) and 0xFF
-        val g = (color shr 8) and 0xFF
-        val b = color and 0xFF
-        return (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+    private fun toGrayscale(bitmap: Bitmap): Bitmap {
+        val grayscaleBitmap = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(grayscaleBitmap)
+        val paint = Paint()
+        val matrix = ColorMatrix().apply { setSaturation(0f) }
+        paint.colorFilter = ColorMatrixColorFilter(matrix)
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return grayscaleBitmap
     }
 
-    private fun isLowContrast(c1: Int, c2: Int, threshold: Int = 20): Boolean {
-        return abs(getLuminance(c1) - getLuminance(c2)) < threshold
+    private fun invertBitmapColors(bitmap: Bitmap): Bitmap {
+        val invertedBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(invertedBitmap)
+        val paint = Paint()
+        val matrix = ColorMatrix().apply {
+            set(floatArrayOf(
+                -1.0f, 0.0f, 0.0f, 0.0f, 255.0f,
+                0.0f, -1.0f, 0.0f, 0.0f, 255.0f,
+                0.0f, 0.0f, -1.0f, 0.0f, 255.0f,
+                0.0f, 0.0f, 0.0f, 1.0f, 0.0f
+            ))
+        }
+        paint.colorFilter = ColorMatrixColorFilter(matrix)
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return invertedBitmap
     }
 
-    // High-precision scanner for clean, digital barcodes
-    private fun scanDigitalBarcode(bitmap: Bitmap, left: Float, right: Float, topBound: Float, bottomBound: Float): Bitmap? {
-        Log.d("BarcodeScanner", "Attempting high-precision digital scan...")
-        val centerX = ((left + right) / 2).toInt()
-        val scanY = ((topBound + bottomBound) / 2).toInt()
-
-        var finalTop = -1
-        for (y in scanY downTo 5) {
-            var isSolidEdge = true
-            for (i in 0..4) {
-                if (!isLowContrast(bitmap[centerX, y], bitmap[centerX, y - i])) {
-                    isSolidEdge = false
-                    break
+    private fun countMeaningfulWordsInTopHalf(text: Text, bitmapHeight: Int, scanType: String): Int {
+        val topHalf = bitmapHeight / 2
+        Log.d("BarcodeScanner", "--- Analyzing $scanType Text ---")
+        return text.textBlocks.sumOf { block ->
+            block.lines.sumOf { line ->
+                line.elements.count { element ->
+                    val word = element.text
+                    val centerY = element.boundingBox?.centerY() ?: (topHalf + 1)
+                    val isMeaningful = word.count { it.isLetter() } > 1
+                    val isInTopHalf = centerY < topHalf
+                    Log.d("BarcodeScanner",
+                        "Word: '$word', CenterY: $centerY, IsMeaningful: $isMeaningful, IsInTopHalf: $isInTopHalf")
+                    isMeaningful && isInTopHalf
                 }
             }
-            if (isSolidEdge) {
-                finalTop = y
-                break
-            }
         }
-
-        var finalBottom = -1
-        for (y in scanY until bitmap.height - 5) {
-            var isSolidEdge = true
-            for (i in 0..4) {
-                if (!isLowContrast(bitmap[centerX, y], bitmap[centerX, y + i])) {
-                    isSolidEdge = false
-                    break
-                }
-            }
-            if (isSolidEdge) {
-                finalBottom = y
-                break
-            }
-        }
-
-        if (finalTop == -1 || finalBottom == -1 || finalTop >= finalBottom) {
-            Log.d("BarcodeScanner", "High-precision scan failed. Not a clean digital image.")
-            return null
-        }
-
-        // Add 10px padding for better visual presentation
-        val padding = 10
-        val paddedLeft = max(0, left.toInt() - padding)
-        val paddedTop = max(0, finalTop - padding)
-        val paddedRight = min(bitmap.width, right.toInt() + padding)
-        val paddedBottom = min(bitmap.height, finalBottom + padding)
-
-        val finalWidth = paddedRight - paddedLeft
-        val finalHeight = paddedBottom - paddedTop
-
-        if (finalWidth <= 0 || finalHeight <= 0) {
-             Log.d("BarcodeScanner", "High-precision scan resulted in invalid dimensions after padding.")
-            return null
-        }
-
-        Log.d("BarcodeScanner", "High-precision scan SUCCESS.")
-        return Bitmap.createBitmap(bitmap, paddedLeft, paddedTop, finalWidth, finalHeight)
     }
 
-    // Fallback scanner for noisy photos
-    private fun scanPhotoFallback(bitmap: Bitmap, left: Float, right: Float, topBound: Float, bottomBound: Float): Bitmap? {
-        Log.d("BarcodeScanner", "Executing fallback for photographed barcodes.")
-        val width = right - left
-        // Estimate a reasonable height. A 1.5:1 ratio provides a taller crop for photos.
-        val estimatedHeight = width / 1.5f
-        val centerY = (topBound + bottomBound) / 2.0f
+    suspend fun processImage(bitmap: Bitmap): ScanResult? = coroutineScope {
+        val image = InputImage.fromBitmap(bitmap, 0)
 
-        val cropTop = max(0f, centerY - estimatedHeight / 2.0f).toInt()
-        val cropLeft = max(0f, left).toInt()
-        val cropHeight = estimatedHeight.toInt()
-        val cropWidth = width.toInt()
+        // Create processed versions of the bitmap for text recognition
+        val grayscaleBitmap = toGrayscale(bitmap)
+        val invertedBitmap = invertBitmapColors(grayscaleBitmap)
+        val invertedImage = InputImage.fromBitmap(invertedBitmap, 0)
 
-        if (cropWidth <= 0 || cropHeight <= 0) return null
+        // Get clients
+        val barcodeScanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build())
+        val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-        // Final boundary check for a safe crop
-        val finalWidth = if (cropLeft + cropWidth > bitmap.width) bitmap.width - cropLeft else cropWidth
-        val finalHeight = if (cropTop + cropHeight > bitmap.height) bitmap.height - cropTop else cropHeight
-        if (finalWidth <= 0 || finalHeight <= 0) return null
+        try {
+            // Run all tasks in parallel
+            val barcodeTask = async { barcodeScanner.process(image).await() }
+            val textTask = async { textRecognizer.process(image).await() }
+            val invertedTextTask = async { textRecognizer.process(invertedImage).await() }
 
-        Log.d("BarcodeScanner", "Fallback scan SUCCESS.")
-        return Bitmap.createBitmap(bitmap, cropLeft, cropTop, finalWidth, finalHeight)
-    }
+            val barcodeResult = barcodeTask.await()
+            if (barcodeResult.isEmpty()) return@coroutineScope null
 
-    fun scanBarcode(bitmap: Bitmap): Bitmap? {
-        val intArray = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(intArray, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val source = RGBLuminanceSource(bitmap.width, bitmap.height, intArray)
-        val binaryBitmap = BinaryBitmap(HybridBinarizer(source))
+            val textResult = textTask.await()
+            val invertedTextResult = invertedTextTask.await()
 
-        return try {
-            val hints = mutableMapOf<DecodeHintType, Any>(DecodeHintType.TRY_HARDER to true)
-            val result = MultiFormatReader().decode(binaryBitmap, hints)
-            val resultPoints = result.resultPoints ?: return null
+            val normalWordCount = countMeaningfulWordsInTopHalf(textResult, bitmap.height, "Normal")
+            val invertedWordCount = countMeaningfulWordsInTopHalf(invertedTextResult, bitmap.height, "Inverted Grayscale")
 
-            if (resultPoints.size < 2) return null
+            Log.d("BarcodeScanner", "Normal word count (top half): $normalWordCount")
+            Log.d("BarcodeScanner", "Inverted word count (top half): $invertedWordCount")
 
-            val left = min(resultPoints[0].x, resultPoints[1].x)
-            val right = max(resultPoints[0].x, resultPoints[1].x)
-            val topBound = min(resultPoints[0].y, resultPoints[1].y)
-            val bottomBound = max(resultPoints[0].y, resultPoints[1].y)
-
-            // First, try the high-precision method for digital barcodes.
-            val digitalAttempt = scanDigitalBarcode(bitmap, left, right, topBound, bottomBound)
-            if (digitalAttempt != null) {
-                return digitalAttempt
+            // Choose the text result with the most meaningful words in the top half
+            val bestTextResult = if (invertedWordCount > normalWordCount) {
+                Log.d("BarcodeScanner", "Choosing inverted text result.")
+                invertedTextResult
+            } else {
+                Log.d("BarcodeScanner", "Choosing normal text result.")
+                textResult
             }
 
-            // If that fails, it's a photo. Use the robust fallback method.
-            scanPhotoFallback(bitmap, left, right, topBound, bottomBound)
-
-        } catch (e: NotFoundException) {
-            Log.d("BarcodeScanner", "Aborting: Barcode not found in image even with TRY_HARDER.")
-            null
+            ScanResult(barcodeResult.first(), bestTextResult)
         } catch (e: Exception) {
-            Log.e("BarcodeScanner", "Aborting: An unexpected error occurred.", e)
             null
         }
     }

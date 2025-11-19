@@ -1,0 +1,24 @@
+package com.menagerie.scrollbar.database
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.menagerie.scrollbar.model.ScannedBarcode
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface BarcodeDao {
+    @Query("SELECT * FROM barcodes")
+    fun getAllBarcodes(): Flow<List<ScannedBarcode>>
+
+    @Query("SELECT * FROM barcodes")
+    fun getBarcodesForWidget(): List<ScannedBarcode>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBarcode(barcode: ScannedBarcode)
+
+    @Update
+    suspend fun updateBarcode(barcode: ScannedBarcode)
+}

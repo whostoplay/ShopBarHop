@@ -1,24 +1,43 @@
 package com.menagerie.scrollbar.ui.viewmodel
 
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.Rect
 import android.net.Uri
 import android.util.Log
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.menagerie.scrollbar.model.ShopperCard
+import com.menagerie.scrollbar.R
+import com.menagerie.scrollbar.database.AppDatabase
+import com.menagerie.scrollbar.model.ScannedBarcode
 import com.menagerie.scrollbar.util.BarcodeScanner
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.menagerie.scrollbar.widget.BarcodeWidgetProvider
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
 
-class MainViewModel : ViewModel() {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _cards = MutableStateFlow<List<ShopperCard>>(emptyList())
-    val cards = _cards.asStateFlow()
+    private val barcodeDao = AppDatabase.getDatabase(application).barcodeDao()
+    val barcodes: Flow<List<ScannedBarcode>> = barcodeDao.getAllBarcodes()
 
     private val barcodeScanner = BarcodeScanner()
+
+    private fun notifyWidgetDataChanged() {
+        val appWidgetManager = AppWidgetManager.getInstance(getApplication())
+        val componentName = ComponentName(getApplication(), BarcodeWidgetProvider::class.java)
+        val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_grid_view)
+    }
+
+    private fun countMeaningfulWords(text: String): Int {
+        return text.split(Regex("\\s+")).count { it.count { char -> char.isLetter() } > 1 }
+    }
 
     fun onImageSelected(uri: Uri?, context: Context) {
         if (uri == null) {
@@ -36,17 +55,87 @@ class MainViewModel : ViewModel() {
                 }
                 Log.d("MainViewModel", "Image decoded successfully. Bitmap dimensions: ${bitmap.width}x${bitmap.height}")
 
-                Log.d("MainViewModel", "Calling barcodeScanner.scanBarcode()...")
-                val barcodeBitmap = barcodeScanner.scanBarcode(bitmap)
-                Log.d("MainViewModel", "barcodeScanner.scanBarcode() returned.")
+                Log.d("MainViewModel", "Calling barcodeScanner.processImage()...")
+                val scanResult = barcodeScanner.processImage(bitmap)
+                Log.d("MainViewModel", "barcodeScanner.processImage() returned.")
 
-                val finalBitmap = barcodeBitmap ?: bitmap
-                _cards.value = _cards.value + ShopperCard("New Card", finalBitmap)
-                Log.d("MainViewModel", "Shopper card added to UI.")
+                if (scanResult != null) {
+                    val barcode = scanResult.barcode
+                    val allText = scanResult.allText
+
+                    val sortedTextBlocks = allText.textBlocks.sortedBy { it.boundingBox?.top ?: Int.MAX_VALUE }
+                    var finalStoreName: String? = null
+
+                    if (sortedTextBlocks.isNotEmpty()) {
+                        val topGroup = mutableListOf<String>()
+                        val firstBlock = sortedTextBlocks.first()
+                        topGroup.add(firstBlock.text)
+
+                        var lastBlock = firstBlock
+                        for (i in 1 until sortedTextBlocks.size) {
+                            val currentBlock = sortedTextBlocks[i]
+                            val verticalDistance = currentBlock.boundingBox!!.top - lastBlock.boundingBox!!.bottom
+                            if (verticalDistance < lastBlock.boundingBox!!.height()) {
+                                topGroup.add(currentBlock.text)
+                                lastBlock = currentBlock
+                            } else {
+                                break
+                            }
+                        }
+                        val rawStoreName = topGroup.joinToString(" ")
+                        val sanitizedName = rawStoreName.replaceFirst(Regex("^[^a-zA-Z0-9]+"), "").trim()
+
+                        if (countMeaningfulWords(sanitizedName) >= 2) {
+                            finalStoreName = sanitizedName
+                        }
+                    }
+
+                    val barcodeBox = barcode.boundingBox ?: return@launch
+
+                    val textBelow = allText.textBlocks.filter { (it.boundingBox?.top ?: 0) > barcodeBox.bottom }
+                    val combinedBox = Rect(barcodeBox)
+                    textBelow.forEach { block ->
+                        block.boundingBox?.let { combinedBox.union(it) }
+                    }
+
+                    val horizontalPadding = (combinedBox.width() * 0.1f).toInt()
+                    val verticalPadding = (combinedBox.height() * 0.1f).toInt()
+
+                    val left = max(0, combinedBox.left - horizontalPadding)
+                    val top = max(0, combinedBox.top) // Remove top padding
+                    val right = min(bitmap.width, combinedBox.right + horizontalPadding)
+                    val bottom = min(bitmap.height, combinedBox.bottom + verticalPadding)
+
+                    val width = right - left
+                    val height = bottom - top
+
+                    if (width > 0 && height > 0) {
+                        val croppedBitmap = Bitmap.createBitmap(bitmap, left, top, width, height)
+                        val newBarcode = ScannedBarcode(
+                            content = barcode.rawValue ?: "",
+                            image = croppedBitmap,
+                            name = finalStoreName
+                        )
+                        barcodeDao.insertBarcode(newBarcode)
+                        Log.d("MainViewModel", "Scanned barcode inserted. Name: $finalStoreName")
+                        notifyWidgetDataChanged()
+                    }
+
+                } else {
+                    Log.d("MainViewModel", "No barcode found in image.")
+                }
 
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error during image processing pipeline.", e)
             }
+        }
+    }
+
+    fun onBarcodeNameChanged(barcodeToUpdate: ScannedBarcode, newName: String) {
+        viewModelScope.launch {
+            val updatedBarcode = barcodeToUpdate.copy(name = newName)
+            barcodeDao.updateBarcode(updatedBarcode)
+            notifyWidgetDataChanged()
         }
     }
 }
