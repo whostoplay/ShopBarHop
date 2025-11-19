@@ -1,7 +1,5 @@
 package com.menagerie.scrollbar.ui.application
 
-import android.graphics.ImageDecoder
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -15,14 +13,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.menagerie.scrollbar.model.ShopperCard
 import com.menagerie.scrollbar.ui.components.Carousel
 import com.menagerie.scrollbar.ui.viewmodel.MainViewModel
 
@@ -32,17 +27,13 @@ fun App(
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = viewModel()
 ) {
-    var cards by remember { mutableStateOf<List<ShopperCard>>(emptyList()) }
+    val cards by viewModel.cards.collectAsState()
     val context = LocalContext.current
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            val source = ImageDecoder.createSource(context.contentResolver, it)
-            val bitmap = ImageDecoder.decodeBitmap(source)
-            cards = cards + ShopperCard("New Card", bitmap)
-        }
+    ) { uri ->
+        viewModel.onImageSelected(uri, context)
     }
 
     Scaffold(
