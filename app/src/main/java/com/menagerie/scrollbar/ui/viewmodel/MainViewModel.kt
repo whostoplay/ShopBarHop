@@ -28,6 +28,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val barcodeScanner = BarcodeScanner()
 
+    @Suppress("DEPRECATION")
     private fun notifyWidgetDataChanged() {
         val appWidgetManager = AppWidgetManager.getInstance(getApplication())
         val componentName = ComponentName(getApplication(), BarcodeWidgetProvider::class.java)
@@ -135,6 +136,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val updatedBarcode = barcodeToUpdate.copy(name = newName)
             barcodeDao.updateBarcode(updatedBarcode)
+            notifyWidgetDataChanged()
+        }
+    }
+
+    fun deleteBarcode(barcode: ScannedBarcode) {
+        viewModelScope.launch {
+            barcodeDao.deleteBarcode(barcode)
             notifyWidgetDataChanged()
         }
     }

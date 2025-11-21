@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -50,7 +52,19 @@ fun App(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(text = "Shopper Cards") }
+                title = { Text(text = "Shopper Cards") },
+                actions = {
+                    val selectedBarcode = barcodes.find { it.content == selectedBarcodeContent }
+                    if (selectedBarcode != null) {
+                        IconButton(onClick = {
+                            viewModel.deleteBarcode(selectedBarcode)
+                            selectedBarcodeContent = null
+                            Toast.makeText(context, "Barcode deleted", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete barcode")
+                        }
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -68,11 +82,15 @@ fun App(
                 BackHandler {
                     selectedBarcodeContent = null
                 }
-                BarcodeDetails(barcode = selectedBarcode) { newName ->
-                    viewModel.onBarcodeNameChanged(selectedBarcode, newName)
-                    keyboardController?.hide()
-                    Toast.makeText(context, "Name Saved!", Toast.LENGTH_SHORT).show()
-                }
+                BarcodeDetails(
+                    barcode = selectedBarcode,
+                    onNameChange = {
+                        newName ->
+                        viewModel.onBarcodeNameChanged(selectedBarcode, newName)
+                        keyboardController?.hide()
+                        Toast.makeText(context, "Name Saved!", Toast.LENGTH_SHORT).show()
+                    }
+                )
             } else {
                 Carousel(barcodes = barcodes, onBarcodeClick = { selectedBarcodeContent = it.content })
             }

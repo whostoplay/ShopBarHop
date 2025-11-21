@@ -2,13 +2,17 @@ package com.menagerie.scrollbar.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -25,7 +29,10 @@ import com.menagerie.scrollbar.model.ScannedBarcode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BarcodeDetails(barcode: ScannedBarcode, onNameChange: (String) -> Unit) {
+fun BarcodeDetails(
+    barcode: ScannedBarcode,
+    onNameChange: (String) -> Unit
+) {
     var name by remember(barcode.content) { mutableStateOf(barcode.name ?: "") }
 
     Column(
@@ -48,10 +55,11 @@ fun BarcodeDetails(barcode: ScannedBarcode, onNameChange: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
+        Text(text = barcode.content)
+        Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = { onNameChange(name) }) {
             Text("Save Name")
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = barcode.content)
+
     }
 }
