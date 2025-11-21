@@ -32,7 +32,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val appWidgetManager = AppWidgetManager.getInstance(getApplication())
         val componentName = ComponentName(getApplication(), BarcodeWidgetProvider::class.java)
         val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_grid_view)
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.barcode_widget_layout)
     }
 
     private fun countMeaningfulWords(text: String): Int {

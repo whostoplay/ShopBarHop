@@ -1,5 +1,6 @@
 package com.menagerie.scrollbar.ui.application
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,14 +20,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.menagerie.scrollbar.ui.components.BarcodeDetails
 import com.menagerie.scrollbar.ui.components.Carousel
 import com.menagerie.scrollbar.ui.viewmodel.MainViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun App(
     modifier: Modifier = Modifier,
@@ -35,6 +38,7 @@ fun App(
     val barcodes by viewModel.barcodes.collectAsState(initial = emptyList())
     val context = LocalContext.current
     var selectedBarcodeContent by remember { mutableStateOf<String?>(null) }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -66,6 +70,8 @@ fun App(
                 }
                 BarcodeDetails(barcode = selectedBarcode) { newName ->
                     viewModel.onBarcodeNameChanged(selectedBarcode, newName)
+                    keyboardController?.hide()
+                    Toast.makeText(context, "Name Saved!", Toast.LENGTH_SHORT).show()
                 }
             } else {
                 Carousel(barcodes = barcodes, onBarcodeClick = { selectedBarcodeContent = it.content })
