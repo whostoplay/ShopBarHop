@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.menagerie.scrollbar.ui.viewmodel.MainViewModel
+import java.util.concurrent.Executors
 
 @Composable
 fun CameraScreen(
@@ -40,6 +44,8 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraController = remember { LifecycleCameraController(context) }
+    val isBarcodeFound by viewModel.isBarcodeFound.collectAsState()
+
     var hasCamPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -54,27 +60,44 @@ fun CameraScreen(
             hasCamPermission = granted
         }
     )
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.onScanFinished() // Reset when leaving the screen
+        }
+    }
+
     LaunchedEffect(key1 = true) {
         if (!hasCamPermission) {
             launcher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    fun onResult(bitmap: Bitmap) {
-        viewModel.onBitmapSelected(bitmap, context)
+    fun onResult() {
         navController.popBackStack()
     }
 
-    LaunchedEffect(Unit) {
-        cameraController.bindToLifecycle(lifecycleOwner)
+    LaunchedEffect(cameraController, isBarcodeFound) {
+        if (!isBarcodeFound) {
+            cameraController.setImageAnalysisAnalyzer(
+                Executors.newSingleThreadExecutor(),
+                ImageAnalysis.Analyzer { imageProxy ->
+                    viewModel.processCameraFrame(imageProxy)
+                }
+            )
+        } else {
+            cameraController.clearImageAnalysisAnalyzer()
+            onResult()
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCamPermission) {
             AndroidView(
-                factory = { context ->
-                    PreviewView(context).apply {
+                factory = { ctx ->
+                    PreviewView(ctx).apply {
                         controller = cameraController
+                        cameraController.bindToLifecycle(lifecycleOwner)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -87,14 +110,13 @@ fun CameraScreen(
                             @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
                             override fun onCaptureSuccess(imageProxy: ImageProxy) {
                                 imageProxy.image?.toBitmap()?.let {
-                                    onResult(it)
+                                    viewModel.onBitmapSelected(it)
                                 }
                                 imageProxy.close()
                             }
 
                             override fun onError(exception: ImageCaptureException) {
                                 super.onError(exception)
-                                // Handle error, e.g., show a toast or log
                             }
                         }
                     )

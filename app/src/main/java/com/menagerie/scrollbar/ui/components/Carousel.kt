@@ -3,10 +3,13 @@ package com.menagerie.scrollbar.ui.components
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -21,15 +24,48 @@ import com.menagerie.scrollbar.model.ScannedBarcode
 
 @Composable
 fun Carousel(barcodes: List<ScannedBarcode>, onBarcodeClick: (ScannedBarcode) -> Unit) {
-    LazyRow {
-        items(barcodes) { barcode ->
-            BarcodeItem(barcode = barcode, onBarcodeClick = onBarcodeClick)
+    BoxWithConstraints {
+        val isPortrait = maxWidth < maxHeight
+        if (isPortrait) {
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(barcodes) { barcode ->
+                    BarcodeItem(
+                        barcode = barcode,
+                        onBarcodeClick = onBarcodeClick,
+                        isPortrait = true
+                    )
+                }
+            }
+        } else { // Landscape
+            LazyRow {
+                items(barcodes) { barcode ->
+                    BarcodeItem(
+                        barcode = barcode,
+                        onBarcodeClick = onBarcodeClick,
+                        isPortrait = false
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-fun BarcodeItem(barcode: ScannedBarcode, onBarcodeClick: (ScannedBarcode) -> Unit) {
+fun BarcodeItem(
+    barcode: ScannedBarcode,
+    onBarcodeClick: (ScannedBarcode) -> Unit,
+    isPortrait: Boolean
+) {
+    val imageModifier = if (isPortrait) {
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(2f)
+    } else {
+        Modifier
+            .height(100.dp)
+            .aspectRatio(2f)
+    }
+
     Column(
         modifier = Modifier
             .padding(16.dp)
@@ -42,10 +78,8 @@ fun BarcodeItem(barcode: ScannedBarcode, onBarcodeClick: (ScannedBarcode) -> Uni
         Image(
             bitmap = imageBitmap,
             contentDescription = barcode.name ?: "Barcode",
-            modifier = Modifier
-                .height(100.dp)
-                .aspectRatio(2f), // Enforce a 2:1 aspect ratio
-            contentScale = ContentScale.Fit // Ensure the barcode fits without distortion
+            modifier = imageModifier,
+            contentScale = ContentScale.Fit
         )
         Text(text = barcode.name ?: barcode.content)
     }
