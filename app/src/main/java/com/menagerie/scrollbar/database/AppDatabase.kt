@@ -4,11 +4,9 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
 import com.menagerie.scrollbar.model.ScannedBarcode
 
-@Database(entities = [ScannedBarcode::class], version = 1)
-@TypeConverters(Converters::class)
+@Database(entities = [ScannedBarcode::class], version = 2)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun barcodeDao(): BarcodeDao
 
@@ -22,7 +20,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "barcode_database"
-                ).allowMainThreadQueries().build()
+                ).fallbackToDestructiveMigration().allowMainThreadQueries().build()
                 INSTANCE = instance
                 instance
             }

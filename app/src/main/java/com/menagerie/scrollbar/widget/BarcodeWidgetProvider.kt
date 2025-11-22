@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.widget.RemoteViews
 import androidx.core.content.edit
 import com.menagerie.scrollbar.R
@@ -62,8 +63,9 @@ class BarcodeWidgetProvider : AppWidgetProvider() {
 
             if (barcodes.isNotEmpty() && currentIndex < barcodes.size) {
                 val barcode = barcodes[currentIndex]
+                val bitmap = BitmapFactory.decodeByteArray(barcode.image, 0, barcode.image.size)
                 views.setTextViewText(R.id.widget_item_barcode_name, barcode.name)
-                views.setImageViewBitmap(R.id.widget_item_barcode_image, barcode.image)
+                views.setImageViewBitmap(R.id.widget_item_barcode_image, bitmap)
             } else {
                 views.setTextViewText(R.id.widget_item_barcode_name, "No barcodes")
                 views.setImageViewBitmap(R.id.widget_item_barcode_image, null)

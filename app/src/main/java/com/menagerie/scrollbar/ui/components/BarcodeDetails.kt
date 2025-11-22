@@ -1,18 +1,15 @@
 package com.menagerie.scrollbar.ui.components
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -39,8 +36,11 @@ fun BarcodeDetails(
         modifier = Modifier.padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val imageBitmap = remember(barcode.image) {
+            BitmapFactory.decodeByteArray(barcode.image, 0, barcode.image.size).asImageBitmap()
+        }
         Image(
-            bitmap = barcode.image.asImageBitmap(),
+            bitmap = imageBitmap,
             contentDescription = name,
             modifier = Modifier
                 .fillMaxWidth()

@@ -3,6 +3,7 @@ package com.menagerie.scrollbar.widget
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Log
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -57,7 +58,8 @@ class BarcodeRemoteViewsFactory(private val context: Context) : RemoteViewsServi
         val views = RemoteViews(context.packageName, R.layout.barcode_widget_item)
 
         views.setTextViewText(R.id.widget_item_barcode_name, barcode.name ?: barcode.content)
-        val resizedBitmap = resizeBitmap(barcode.image)
+        val bitmap = BitmapFactory.decodeByteArray(barcode.image, 0, barcode.image.size)
+        val resizedBitmap = resizeBitmap(bitmap)
         views.setImageViewBitmap(R.id.widget_item_barcode_image, resizedBitmap)
 
         return views
