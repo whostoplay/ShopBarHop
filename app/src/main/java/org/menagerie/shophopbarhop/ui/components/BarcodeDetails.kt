@@ -24,6 +24,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import org.menagerie.shophopbarhop.model.ScannedBarcode
 
+/**
+ * A composable that displays the details of a scanned barcode.
+ *
+ * This composable shows the barcode image, its content, and an editable field for its name.
+ * The barcode image is displayed with a fixed aspect ratio to prevent distortion.
+ *
+ * @param barcode The [ScannedBarcode] to display.
+ * @param onNameChange A callback that is invoked when the user saves a new name for the barcode.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarcodeDetails(
@@ -42,10 +51,12 @@ fun BarcodeDetails(
         Image(
             bitmap = imageBitmap,
             contentDescription = name,
+            // Enforce a 2:1 aspect ratio
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f), // Enforce a 2:1 aspect ratio
-            contentScale = ContentScale.Fit // Ensure the barcode fits without distortion
+                .aspectRatio(2f), 
+            // Ensure the barcode fits without distortion
+            contentScale = ContentScale.Fit
         )
         Spacer(modifier = Modifier.height(16.dp))
         TextField(

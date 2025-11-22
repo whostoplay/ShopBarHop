@@ -2,6 +2,12 @@ package org.menagerie.shophopbarhop.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+/**
+ * This file contains the color palette for the application's Material Design theme.
+ *
+ * These colors are used to define the light and dark color schemes in `Theme.kt`.
+ */
+
 val md_theme_light_primary = Color(0xFF366A21)
 val md_theme_light_onPrimary = Color(0xFFFFFFFF)
 val md_theme_light_primaryContainer = Color(0xFFB6F398)

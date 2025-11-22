@@ -1,6 +1,5 @@
 package org.menagerie.shophopbarhop.ui.screens
 
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,12 +35,22 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import kotlinx.coroutines.launch
 import org.menagerie.shophopbarhop.ui.components.BarcodeDetails
 import org.menagerie.shophopbarhop.ui.components.Carousel
 import org.menagerie.shophopbarhop.ui.navigation.Screen
 import org.menagerie.shophopbarhop.ui.viewmodel.MainViewModel
-import kotlinx.coroutines.launch
 
+/**
+ * A composable that represents the home screen of the application.
+ *
+ * This screen displays a carousel of saved barcodes. When a barcode is selected, it shows the
+ * details of that barcode. A floating action button provides options to add a new barcode by
+ * importing an image or scanning with the camera.
+ *
+ * @param viewModel The view model for the home screen.
+ * @param navController The navigation controller for handling navigation to other screens.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(

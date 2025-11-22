@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
-import android.util.Log
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -13,13 +12,26 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import org.menagerie.shophopbarhop.model.ScanResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
+import org.menagerie.shophopbarhop.model.ScanResult
 
+/**
+ * A utility class for scanning barcodes and text from images.
+ *
+ * This class uses ML Kit to perform barcode and text recognition on a given [Bitmap]. It includes
+ * logic to preprocess the image (grayscale, invert) to improve recognition accuracy, especially for
+ * text on different backgrounds.
+ */
 class BarcodeScanner {
 
+    /**
+     * Converts a [Bitmap] to a grayscale version.
+     *
+     * @param bitmap The input [Bitmap].
+     * @return The grayscale [Bitmap].
+     */
     private fun toGrayscale(bitmap: Bitmap): Bitmap {
         val grayscaleBitmap = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(grayscaleBitmap)
@@ -30,6 +42,14 @@ class BarcodeScanner {
         return grayscaleBitmap
     }
 
+    /**
+     * Inverts the colors of a [Bitmap].
+     *
+     * This is useful for text recognition where the text might be light on a dark background.
+     *
+     * @param bitmap The input [Bitmap].
+     * @return The color-inverted [Bitmap].
+     */
     private fun invertBitmapColors(bitmap: Bitmap): Bitmap {
         val invertedBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(invertedBitmap)
@@ -47,9 +67,18 @@ class BarcodeScanner {
         return invertedBitmap
     }
 
-    private fun countMeaningfulWordsInTopHalf(text: Text, bitmapHeight: Int, scanType: String): Int {
+    /**
+     * Counts the number of "meaningful" words (more than one letter) in the top half of the image.
+     *
+     * This is used to determine which version of the image (normal or inverted) provides better
+     * text recognition results.
+     *
+     * @param text The [Text] object from ML Kit.
+     * @param bitmapHeight The height of the source bitmap.
+     * @return The count of meaningful words in the top half of the image.
+     */
+    private fun countMeaningfulWordsInTopHalf(text: Text, bitmapHeight: Int): Int {
         val topHalf = bitmapHeight / 2
-        Log.d("BarcodeScanner", "--- Analyzing $scanType Text ---")
         return text.textBlocks.sumOf { block ->
             block.lines.sumOf { line ->
                 line.elements.count { element ->
@@ -57,14 +86,27 @@ class BarcodeScanner {
                     val centerY = element.boundingBox?.centerY() ?: (topHalf + 1)
                     val isMeaningful = word.count { it.isLetter() } > 1
                     val isInTopHalf = centerY < topHalf
-                    Log.d("BarcodeScanner",
-                        "Word: '$word', CenterY: $centerY, IsMeaningful: $isMeaningful, IsInTopHalf: $isInTopHalf")
                     isMeaningful && isInTopHalf
                 }
             }
         }
     }
 
+    /**
+     * Processes a [Bitmap] image to find a barcode and associated text.
+     *
+     * This function performs the following steps:
+     * 1. Creates grayscale and inverted versions of the input bitmap to enhance text recognition.
+     * 2. Initializes ML Kit's barcode and text recognizers.
+     * 3. Runs barcode scanning on the original image and text recognition on both the original and
+     *    the inverted grayscale image in parallel.
+     * 4. If a barcode is found, it compares the text recognition results from the normal and
+     *    inverted images by counting meaningful words in the top half of the image.
+     * 5. It returns a [ScanResult] containing the first detected barcode and the best text result.
+     *
+     * @param bitmap The input [Bitmap] to process.
+     * @return A [ScanResult] if a barcode is found, otherwise null.
+     */
     suspend fun processImage(bitmap: Bitmap): ScanResult? = coroutineScope {
         val image = InputImage.fromBitmap(bitmap, 0)
 
@@ -89,18 +131,13 @@ class BarcodeScanner {
             val textResult = textTask.await()
             val invertedTextResult = invertedTextTask.await()
 
-            val normalWordCount = countMeaningfulWordsInTopHalf(textResult, bitmap.height, "Normal")
-            val invertedWordCount = countMeaningfulWordsInTopHalf(invertedTextResult, bitmap.height, "Inverted Grayscale")
-
-            Log.d("BarcodeScanner", "Normal word count (top half): $normalWordCount")
-            Log.d("BarcodeScanner", "Inverted word count (top half): $invertedWordCount")
+            val normalWordCount = countMeaningfulWordsInTopHalf(textResult, bitmap.height)
+            val invertedWordCount = countMeaningfulWordsInTopHalf(invertedTextResult, bitmap.height)
 
             // Choose the text result with the most meaningful words in the top half
             val bestTextResult = if (invertedWordCount > normalWordCount) {
-                Log.d("BarcodeScanner", "Choosing inverted text result.")
                 invertedTextResult
             } else {
-                Log.d("BarcodeScanner", "Choosing normal text result.")
                 textResult
             }
 

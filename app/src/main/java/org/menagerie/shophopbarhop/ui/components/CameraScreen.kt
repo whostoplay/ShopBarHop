@@ -36,6 +36,19 @@ import androidx.navigation.NavController
 import org.menagerie.shophopbarhop.ui.viewmodel.MainViewModel
 import java.util.concurrent.Executors
 
+/**
+ * A composable that displays a camera preview for scanning barcodes.
+ *
+ * This screen handles camera permission requests and displays the camera feed. It uses the provided
+ * [viewModel] to process the camera frames for barcode detection. When a barcode is successfully
+ * scanned, it automatically navigates back. It also features a manual scan button to capture and
+ * process a still image.
+ *
+ * @param navController The [NavController] used for navigation, specifically to pop the back stack
+ * after a barcode is scanned.
+ * @param viewModel The [MainViewModel] that contains the logic for processing camera frames and
+ * handling barcode data.
+ */
 @Composable
 fun CameraScreen(
     navController: NavController,
@@ -61,12 +74,14 @@ fun CameraScreen(
         }
     )
 
+    // When the composable is disposed, reset the scanning state in the view model.
     DisposableEffect(Unit) {
         onDispose {
-            viewModel.onScanFinished() // Reset when leaving the screen
+            viewModel.onScanFinished()
         }
     }
 
+    // Request camera permission if it has not been granted yet.
     LaunchedEffect(key1 = true) {
         if (!hasCamPermission) {
             launcher.launch(Manifest.permission.CAMERA)
@@ -77,14 +92,14 @@ fun CameraScreen(
         navController.popBackStack()
     }
 
+    // Start or stop the image analyzer based on whether a barcode has been found.
     LaunchedEffect(cameraController, isBarcodeFound) {
         if (!isBarcodeFound) {
             cameraController.setImageAnalysisAnalyzer(
-                Executors.newSingleThreadExecutor(),
-                ImageAnalysis.Analyzer { imageProxy ->
-                    viewModel.processCameraFrame(imageProxy)
-                }
-            )
+                Executors.newSingleThreadExecutor()
+            ) { imageProxy ->
+                viewModel.processCameraFrame(imageProxy)
+            }
         } else {
             cameraController.clearImageAnalysisAnalyzer()
             onResult()
@@ -133,6 +148,15 @@ fun CameraScreen(
     }
 }
 
+/**
+ * Converts an [android.media.Image] to a [Bitmap].
+ *
+ * This extension function reads the byte buffer of the first plane of an `android.media.Image`
+ * and decodes it into a `Bitmap`. This is useful for converting images from APIs like CameraX
+ * into a displayable format.
+ *
+ * @return The converted [Bitmap].
+ */
 private fun android.media.Image.toBitmap(): Bitmap {
     val buffer = planes[0].buffer
     val bytes = ByteArray(buffer.remaining())

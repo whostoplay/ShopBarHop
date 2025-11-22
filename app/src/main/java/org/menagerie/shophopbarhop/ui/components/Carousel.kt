@@ -22,6 +22,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import org.menagerie.shophopbarhop.model.ScannedBarcode
 
+/**
+ * A composable that displays a carousel of barcodes.
+ *
+ * This composable adapts to the screen orientation, displaying a vertical list in portrait mode and a
+ * horizontal list in landscape mode.
+ *
+ * @param barcodes The list of barcodes to display.
+ * @param onBarcodeClick A callback that is invoked when a barcode is clicked.
+ */
 @Composable
 fun Carousel(barcodes: List<ScannedBarcode>, onBarcodeClick: (ScannedBarcode) -> Unit) {
     BoxWithConstraints {
@@ -50,6 +59,13 @@ fun Carousel(barcodes: List<ScannedBarcode>, onBarcodeClick: (ScannedBarcode) ->
     }
 }
 
+/**
+ * A composable that displays a single barcode item.
+ *
+ * @param barcode The barcode to display.
+ * @param onBarcodeClick A callback that is invoked when the barcode is clicked.
+ * @param isPortrait Whether the device is in portrait orientation.
+ */
 @Composable
 fun BarcodeItem(
     barcode: ScannedBarcode,

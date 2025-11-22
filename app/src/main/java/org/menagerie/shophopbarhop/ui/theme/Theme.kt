@@ -1,5 +1,6 @@
 package org.menagerie.shophopbarhop.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -71,9 +72,18 @@ private val DarkColorScheme = darkColorScheme(
     onSurfaceVariant = md_theme_dark_onSurfaceVariant,
 )
 
+/**
+ * The main theme for the application.
+ *
+ * This composable applies the application's color scheme and typography to its content.
+ * It supports both light and dark themes, with the dark theme being the default.
+ *
+ * @param useDarkTheme Whether to use the dark theme. Defaults to the system setting.
+ * @param content The content to which the theme will be applied.
+ */
 @Composable
 fun MainTheme(
-    useDarkTheme: Boolean =  true,
+    useDarkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
 

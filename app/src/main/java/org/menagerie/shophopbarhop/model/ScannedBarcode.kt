@@ -3,6 +3,13 @@ package org.menagerie.shophopbarhop.model
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/**
+ * Represents a scanned barcode, stored as an entity in the "barcodes" table.
+ *
+ * @property content The barcode's content, which serves as the unique primary key.
+ * @property image A byte array representing the image of the barcode.
+ * @property name An optional user-defined name for the barcode.
+ */
 @Entity(tableName = "barcodes")
 data class ScannedBarcode(
     @PrimaryKey

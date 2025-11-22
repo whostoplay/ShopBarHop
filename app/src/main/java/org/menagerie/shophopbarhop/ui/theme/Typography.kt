@@ -6,6 +6,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Returns a [Typography] object with the specified font family.
+ *
+ * @param fontFamily The font family to be used for the typography.
+ * @return A [Typography] object with the specified font family.
+ */
 fun getTypography(fontFamily: FontFamily): Typography {
     return Typography(
         headlineLarge = TextStyle(

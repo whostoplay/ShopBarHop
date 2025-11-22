@@ -19,6 +19,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.menagerie.shophopbarhop.ui.navigation.NavGraph
 import org.menagerie.shophopbarhop.ui.viewmodel.MainViewModel
 
+/**
+ * The main application composable.
+ *
+ * This composable sets up the main screen of the application, including the top app bar and the
+ * navigation graph.
+ *
+ * @param modifier The modifier to be applied to the composable.
+ * @param viewModel The view model containing all of the barcode data.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(
