@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.menagerie.scrollbar"
+    namespace = "org.menagerie.shophopbarhop"
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "com.menagerie.scrollbar"
+        applicationId = "org.menagerie.shophopbarhop"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
