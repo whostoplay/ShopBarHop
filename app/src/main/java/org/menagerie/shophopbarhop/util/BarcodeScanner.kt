@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import org.menagerie.shophopbarhop.model.ScanResult
+import kotlin.math.pow
 
 /**
  * A utility class for scanning barcodes and text from images.
@@ -68,6 +69,56 @@ class BarcodeScanner {
     }
 
     /**
+     * Calculates the Laplacian variance of a bitmap to detect blurriness.
+     *
+     * A higher variance indicates a sharper image. A common threshold for blur is 100.0,
+     * but this may need to be tuned based on the specific use case.
+     *
+     * @param bitmap The input [Bitmap].
+     * @return The Laplacian variance.
+     */
+    private fun calculateLaplacianVariance(bitmap: Bitmap): Double {
+        val grayscaleBitmap = toGrayscale(bitmap)
+        val width = grayscaleBitmap.width
+        val height = grayscaleBitmap.height
+        val pixels = IntArray(width * height)
+        grayscaleBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        var laplacianMean = 0.0
+        val laplacianValues = DoubleArray(width * height)
+
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                val p = pixels[y * width + x] and 0xFF // Current pixel grayscale value
+                val laplacian = (
+                        (pixels[y * width + (x - 1)] and 0xFF) +      // Left
+                        (pixels[y * width + (x + 1)] and 0xFF) +      // Right
+                        (pixels[(y - 1) * width + x] and 0xFF) +      // Top
+                        (pixels[(y + 1) * width + x] and 0xFF)        // Bottom
+                        ) - (4 * p)
+                val index = y * width + x
+                laplacianValues[index] = laplacian.toDouble()
+                laplacianMean += laplacian
+            }
+        }
+
+        val count = (width - 2) * (height - 2)
+        if (count == 0) return 0.0
+        laplacianMean /= count.toDouble()
+
+        var variance = 0.0
+        for (y in 1 until height - 1) {
+            for (x in 1 until width - 1) {
+                val index = y * width + x
+                variance += (laplacianValues[index] - laplacianMean).pow(2.0)
+            }
+        }
+
+        variance /= count.toDouble()
+        return variance
+    }
+
+    /**
      * Counts the number of "meaningful" words (more than one letter) in the top half of the image.
      *
      * This is used to determine which version of the image (normal or inverted) provides better
@@ -108,6 +159,12 @@ class BarcodeScanner {
      * @return A [ScanResult] if a barcode is found, otherwise null.
      */
     suspend fun processImage(bitmap: Bitmap): ScanResult? = coroutineScope {
+        val variance = calculateLaplacianVariance(bitmap)
+        // A common threshold for blur is 100.0. This can be tuned for better results.
+        if (variance < 200.0) {
+            return@coroutineScope null
+        }
+
         val image = InputImage.fromBitmap(bitmap, 0)
 
         // Create processed versions of the bitmap for text recognition
